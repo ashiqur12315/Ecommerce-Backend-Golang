@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"sync"
 )
 
@@ -25,5 +26,23 @@ func main() {
 		defer mu.RUnlock()
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(products)
+	})
+
+	mux.HandleFunc("GET /products/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.Atoi(r.PathValue("id"))
+		if err != nil {
+			http.Error(w, "Inavlid product id", http.StatusBadRequest)
+			return
+		}
+		mu.RLock()
+		defer mu.RUnlock()
+		for _, p := range products {
+			if p.ID == id {
+				w.Header().Set("Content-Type", "application/json")
+				json.NewEncoder(w).Encode(p)
+				return
+			}
+			http.Error(w, "product not found", http.StatusNotFound)
+		}
 	})
 }
