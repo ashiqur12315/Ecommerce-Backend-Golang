@@ -31,7 +31,7 @@ func main() {
 	mux.HandleFunc("GET /products/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id, err := strconv.Atoi(r.PathValue("id"))
 		if err != nil {
-			http.Error(w, "Inavlid product id", http.StatusBadRequest)
+			http.Error(w, "Invalid product id", http.StatusBadRequest)
 			return
 		}
 		mu.RLock()
@@ -45,4 +45,47 @@ func main() {
 			http.Error(w, "product not found", http.StatusNotFound)
 		}
 	})
+
+	mux.HandleFunc("POST /products", func(w http.ResponseWriter, r *http.Request) {
+		var newProduct Product
+		if err := json.NewDecoder(r.Body).Decode(&newProduct); err != nil {
+			http.Error(w, "Invalid JSON", http.StatusBadRequest)
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		products = append(products, newProduct)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		json.NewEncoder(w).Encode(newProduct)
+	})
+
+	mux.HandleFunc("PUT /products/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.Atoi(r.PathValue("id"))
+		if err != nil {
+			http.Error(w, "Invalid product id", http.StatusBadRequest)
+			return
+		}
+
+		var updatedProduct Product
+		if err := json.NewDecoder(r.Body).Decode(&updatedProduct); err != nil {
+			http.Error(w, "Invalid Json", http.StatusBadRequest)
+			return
+		}
+
+		mu.Lock()
+		defer mu.Unlock()
+
+		for i, p := range products {
+			if p.ID == id {
+				products[i] = updatedProduct
+				w.Header().Set("Content-Type", "aaplication/json")
+				json.NewEncoder(w).Encode(updatedProduct)
+				return
+			}
+		}
+		http.Error(w, "Product not found", http.StatusNotFound)
+	})
+
+	http.ListenAndServe(":8080", mux)
 }
